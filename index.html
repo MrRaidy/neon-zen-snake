@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Neon Zen Snake 🐍✨</title>
+    <style>
+        body { display: flex; flex-direction: column; align-items: center; background: #1a1a1a; color: white; font-family: 'Courier New', monospace; margin: 0; padding: 10px; touch-action: manipulation; }
+        h1 { color: #0f0; text-shadow: 0 0 10px #0f0; font-size: 24px; margin: 10px 0; transition: 0.2s; }
+        /* Эффект вспышки для холста */
+        canvas { border: 5px solid #333; background: #000; box-shadow: 0 0 20px rgba(0,255,100,0.1); max-width: 90vw; max-height: 90vw; transition: 0.1s; }
+        .stats { display: flex; gap: 20px; font-size: 18px; margin: 10px; font-weight: bold; }
+        
+        .mobile-controls { display: grid; grid-template-columns: repeat(3, 65px); grid-template-rows: repeat(2, 65px); gap: 10px; margin-top: 15px; }
+        .joy-btn { width: 65px; height: 65px; background: #333; border: 2px solid #555; color: white; font-size: 24px; display: flex; align-items: center; justify-content: center; border-radius: 15px; user-select: none; -webkit-tap-highlight-color: transparent; }
+        .joy-btn:active { background: #555; transform: scale(0.95); }
+        .up { grid-column: 2; } .left { grid-column: 1; grid-row: 2; } .down { grid-column: 2; grid-row: 2; } .right { grid-column: 3; grid-row: 2; }
+        
+        button#musicBtn { padding: 10px 20px; background: #444; color: white; border: none; margin-top: 15px; width: 220px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h1 id="gameTitle">NEON ZEN SNAKE</h1>
+    
+    <div class="stats">
+        <div>Счёт: <span id="scoreVal">0</span></div>
+        <div style="color: #ffcc00">Рекорд: <span id="bestScoreVal">0</span></div>
+    </div>
+    
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <div class="mobile-controls">
+        <div class="joy-btn up" onclick="setDir('UP')">▲</div>
+        <div class="joy-btn left" onclick="setDir('LEFT')">◀</div>
+        <div class="joy-btn down" onclick="setDir('DOWN')">▼</div>
+        <div class="joy-btn right" onclick="setDir('RIGHT')">▶</div>
+    </div>
+
+    <button id="musicBtn" onclick="toggleMusic()">🔊 Музыка: ВКЛ</button>
+
+    <audio id="bgMusic" loop><source src="teplyiy-pop-saundtrek-s-myagkimi-teksturami-i-atmosfernyimi-zvukami.mp3" type="audio/mpeg"></audio>
+    <audio id="eatSound"><source src="https://www.soundjay.com/buttons/sounds/button-37a.mp3" type="audio/mpeg"></audio>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const bgMusic = document.getElementById("bgMusic");
+        const eatSound = document.getElementById("eatSound");
+        const title = document.getElementById("gameTitle");
+
+        let box = 20;
+        let score = 0;
+        let isMuted = false;
+        let isSuperFood = false; // Состояние супер-еды
+        let bestScore = localStorage.getItem("snakeBestScore") || 0;
+        document.getElementById("bestScoreVal").innerText = bestScore;
+
+        let snake = [{x: 10 * box, y: 10 * box}, {x: 9 * box, y: 10 * box}];
+        let food = { x: 15 * box, y: 10 * box };
+        let d = "RIGHT";
+
+        function setDir(newDir) {
+            if (!isMuted && bgMusic.paused) bgMusic.play().catch(() => {});
+            if(newDir == "LEFT" && d != "RIGHT") d = "LEFT";
+            if(newDir == "UP" && d != "DOWN") d = "UP";
+            if(newDir == "RIGHT" && d != "LEFT") d = "RIGHT";
+            if(newDir == "DOWN" && d != "UP") d = "DOWN";
+        }
+
+        function toggleMusic() {
+            isMuted = !isMuted;
+            isMuted ? bgMusic.pause() : bgMusic.play().catch(()=>{});
+            document.getElementById("musicBtn").innerText = isMuted ? "🔇 Музыка: ВЫКЛ" : "🔊 Музыка: ВКЛ";
+        }
+
+        document.addEventListener("keydown", (e) => {
+            if(e.keyCode == 37) setDir("LEFT");
+            else if(e.keyCode == 38) setDir("UP");
+            else if(e.keyCode == 39) setDir("RIGHT");
+            else if(e.keyCode == 40) setDir("DOWN");
+        });
+
+        // Функция вспышки
+        function triggerFlash() {
+            canvas.style.boxShadow = "0 0 50px #0f0";
+            title.style.textShadow = "0 0 30px #0f0";
+            setTimeout(() => {
+                canvas.style.boxShadow = "0 0 20px rgba(0,255,100,0.1)";
+                title.style.textShadow = "0 0 10px #0f0";
+            }, 150);
+        }
+
+        function draw() {
+            ctx.fillStyle = "black";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Рисуем еду
+            ctx.fillStyle = isSuperFood ? "#ffcc00" : "#ff0000";
+            ctx.beginPath();
+            ctx.arc(food.x + box/2, food.y + box/2, isSuperFood ? box/2 : box/2 - 2, 0, Math.PI*2);
+            ctx.fill();
+            if(isSuperFood) { // Блеск на золотом яблоке
+                ctx.fillStyle = "white";
+                ctx.fillRect(food.x + 5, food.y + 5, 4, 4);
+            }
+
+            // Рисуем змейку
+            for(let i = 0; i < snake.length; i++) {
+                ctx.fillStyle = (i == 0) ? "#00FF00" : (isSuperFood ? "#ffd700" : "#008000");
+                ctx.fillRect(snake[i].x, snake[i].y, box, box);
+            }
+
+            let snakeX = snake[0].x;
+            let snakeY = snake[0].y;
+
+            if(d == "LEFT") snakeX -= box;
+            if(d == "UP") snakeY -= box;
+            if(d == "RIGHT") snakeX += box;
+            if(d == "DOWN") snakeY += box;
+
+            // Проход сквозь стены
+            if (snakeX < 0) snakeX = canvas.width - box;
+            else if (snakeX >= canvas.width) snakeX = 0;
+            if (snakeY < 0) snakeY = canvas.height - box;
+            else if (snakeY >= canvas.height) snakeY = 0;
+
+            if(snakeX == food.x && snakeY == food.y) {
+                score += isSuperFood ? 5 : 1;
+                triggerFlash();
+                
+                if(!isMuted) { eatSound.currentTime = 0; eatSound.play().catch(()=>{}); }
+                document.getElementById("scoreVal").innerText = score;
+                
+                if(score > bestScore) {
+                    bestScore = score;
+                    localStorage.setItem("snakeBestScore", bestScore);
+                    document.getElementById("bestScoreVal").innerText = bestScore;
+                }
+
+                // Шанс 10% на появление супер-еды
+                isSuperFood = Math.random() < 0.1;
+
+                food = { x: Math.floor(Math.random() * 19) * box, y: Math.floor(Math.random() * 19) * box };
+            } else {
+                snake.pop();
+            }
+
+            let newHead = { x: snakeX, y: snakeY };
+
+            if(collision(newHead, snake)) {
+                clearInterval(game);
+                bgMusic.pause();
+                alert("GAME OVER! Счёт: " + score);
+                location.reload();
+            }
+            snake.unshift(newHead);
+        }
+
+        function collision(head, array) {
+            for(let i = 0; i < array.length; i++) {
+                if(head.x == array[i].x && head.y == array[i].y) return true;
+            }
+            return false;
+        }
+
+        let game = setInterval(draw, 100);
+    </script>
+</body>
+</html>
